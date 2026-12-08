@@ -1,4 +1,4 @@
-From 854c28d3ee5d779341d1f3d559767fbc58774a66 Mon Sep 17 00:00:00 2001
+From b0ef7d03aa64170585efc3ea699257aa44413b70 Mon Sep 17 00:00:00 2001
 From: wasabi-repro <repro@localhost>
 Date: Tue, 8 Dec 2026 14:40:07 +0800
 Subject: [PATCH] P8: opt-in resident worker threads, one threaded cgroup each
@@ -6,7 +6,10 @@ Subject: [PATCH] P8: opt-in resident worker threads, one threaded cgroup each
 Each invocation runs on a worker goroutine that is locked to its OS thread
 for good and was moved into its own threaded cgroup once, at creation. A
 request only rewrites cpu.max of the worker's cgroup (which also refills
-and unthrottles CFS bandwidth), so the per-request thread migration that
+and unthrottles CFS bandwidth). The dispatching thread does that write
+before waking the worker, so a worker left throttled by its previous
+request is not stuck until the next period refill. The per-request
+thread migration that
 contends on cgroup_threadgroup_rwsem under concurrent load (opt05: 4.1 ms
 P50 / 12 ms P99) is gone without changing the host cgroup2 mount.
 
@@ -22,12 +25,12 @@ CGROUP_WORKERS_PREWARM. Response headers: Wasmbox-Cgroup-Workers
 (worker|fallback|off), Wasmbox-Worker-New, -Wait-Us, -Setcpu-Us.
 ---
  cmd/main.go                                   |   7 +
- internal/cgroup_manager/workers.go            | 235 ++++++++++++++++++
- .../cgroup_manager/workers_cgroupfs_test.go   | 215 ++++++++++++++++
- internal/cgroup_manager/workers_test.go       | 219 ++++++++++++++++
+ internal/cgroup_manager/workers.go            | 237 +++++++++++++++
+ .../cgroup_manager/workers_cgroupfs_test.go   | 217 ++++++++++++++
+ internal/cgroup_manager/workers_test.go       | 269 ++++++++++++++++++
  internal/config/config.go                     |   6 +
  internal/http_server/server.go                |  68 ++++-
- 6 files changed, 745 insertions(+), 5 deletions(-)
+ 6 files changed, 799 insertions(+), 5 deletions(-)
  create mode 100644 internal/cgroup_manager/workers.go
  create mode 100644 internal/cgroup_manager/workers_cgroupfs_test.go
  create mode 100644 internal/cgroup_manager/workers_test.go
@@ -52,10 +55,10 @@ index 6940831..ea578f2 100644
  	slog.Info("Started the Web Server", "address", server.Config.Host+":"+strconv.Itoa(server.Config.Port), "pid", os.Getpid(), "cgroup", cgroupManager.GetContainerCgroupPath())
 diff --git a/internal/cgroup_manager/workers.go b/internal/cgroup_manager/workers.go
 new file mode 100644
-index 0000000..7955f37
+index 0000000..a53375e
 --- /dev/null
 +++ b/internal/cgroup_manager/workers.go
-@@ -0,0 +1,235 @@
+@@ -0,0 +1,237 @@
 +package cgroup_manager
 +
 +import (
@@ -81,6 +84,11 @@ index 0000000..7955f37
 +// cgroup (which also refills/unthrottles CFS bandwidth, so no quota state leaks between requests)
 +// and runs on the worker's locked OS thread.
 +//
++// The cpu.max write is done by the dispatching goroutine BEFORE the worker is woken. If the worker
++// wrote it itself, a worker whose previous request exhausted its quota would sit in a throttled
++// cfs_rq and could not run (to unthrottle itself) until the next period refill, up to one period
++// (100 ms) of hidden delay per request.
++//
 +// Workers are created on demand up to max, so concurrency inside the WasmBox stays unbounded
 +// below max exactly as upstream (one OS thread per in-flight request). Workers are never retired.
 +
@@ -100,13 +108,11 @@ index 0000000..7955f37
 +	Worker string        // cgroup name
 +	TID    string        // worker OS thread id
 +	Ran    bool          // fn was executed (false => caller may fall back to the per-request path)
-+	err    error
 +}
 +
 +type workerJob struct {
-+	quota string
-+	fn    func(tid string)
-+	done  chan WorkerStats
++	fn   func(tid string)
++	done chan WorkerStats
 +}
 +
 +type cgWorker struct {
@@ -199,8 +205,19 @@ index 0000000..7955f37
 +	}
 +	wait := time.Since(start)
 +
-+	var panicErr, setErr error
-+	job := workerJob{quota: quota, done: make(chan WorkerStats, 1), fn: func(tid string) {
++	// set the quota from this (dispatching) thread before waking the worker; see the comment at the top of this file
++	t := time.Now()
++	if err := p.ops.SetCPU(w.name, quota); err != nil {
++		p.mu.Lock()
++		p.idle = append(p.idle, w)
++		p.mu.Unlock()
++		return WorkerStats{Wait: wait, SetCPU: time.Since(t), New: isNew, Worker: w.name, TID: w.tid},
++			fmt.Errorf("set cpu.max on %s: %w", w.name, err)
++	}
++	setCPU := time.Since(t)
++
++	var panicErr error
++	job := workerJob{done: make(chan WorkerStats, 1), fn: func(tid string) {
 +		defer func() {
 +			if r := recover(); r != nil {
 +				panicErr = fmt.Errorf("panic in wasm worker: %v", r)
@@ -210,18 +227,12 @@ index 0000000..7955f37
 +	}}
 +	w.jobs <- job
 +	st := <-job.done
-+	if !st.Ran {
-+		setErr = fmt.Errorf("set cpu.max on %s: %w", st.Worker, st.err)
-+	}
 +
 +	p.mu.Lock()
 +	p.idle = append(p.idle, w)
 +	p.mu.Unlock()
 +
-+	st.Wait, st.New = wait, isNew
-+	if setErr != nil {
-+		return st, setErr
-+	}
++	st.Wait, st.SetCPU, st.New = wait, setCPU, isNew
 +	return st, panicErr
 +}
 +
@@ -244,14 +255,8 @@ index 0000000..7955f37
 +		}
 +		ready <- nil
 +		for job := range w.jobs {
-+			t := time.Now()
-+			err := p.ops.SetCPU(name, job.quota)
-+			st := WorkerStats{SetCPU: time.Since(t), Worker: name, TID: w.tid, err: err}
-+			if err == nil {
-+				job.fn(w.tid)
-+				st.Ran = true
-+			}
-+			job.done <- st
++			job.fn(w.tid)
++			job.done <- WorkerStats{Worker: name, TID: w.tid, Ran: true}
 +		}
 +	}()
 +	if err := <-ready; err != nil {
@@ -293,10 +298,10 @@ index 0000000..7955f37
 +}
 diff --git a/internal/cgroup_manager/workers_cgroupfs_test.go b/internal/cgroup_manager/workers_cgroupfs_test.go
 new file mode 100644
-index 0000000..ae17eb2
+index 0000000..9b61eba
 --- /dev/null
 +++ b/internal/cgroup_manager/workers_cgroupfs_test.go
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,217 @@
 +package cgroup_manager
 +
 +import (
@@ -413,9 +418,11 @@ index 0000000..ae17eb2
 +		}
 +		dir := filepath.Join(base, st.Worker)
 +		thr0 = throttled(t, dir)
++		// measured from the dispatch (before Run), so a worker that cannot wake because its cgroup is
++		// still throttled from the previous request shows up here
 +		var lat time.Duration
++		t0 := time.Now()
 +		if _, err := p.Run("1000", func(string) {
-+			t0 := time.Now()
 +			spinCPU(t, dir, 5*time.Millisecond)
 +			lat = time.Since(t0)
 +		}); err != nil {
@@ -514,10 +521,10 @@ index 0000000..ae17eb2
 +}
 diff --git a/internal/cgroup_manager/workers_test.go b/internal/cgroup_manager/workers_test.go
 new file mode 100644
-index 0000000..8f7bc43
+index 0000000..73652fa
 --- /dev/null
 +++ b/internal/cgroup_manager/workers_test.go
-@@ -0,0 +1,219 @@
+@@ -0,0 +1,269 @@
 +package cgroup_manager
 +
 +import (
@@ -737,6 +744,56 @@ index 0000000..8f7bc43
 +	}
 +	t.Logf("fell back (pool full): %d of %d", fellBack.Load(), 64*50)
 +}
++
++// orderOps records, per cpu.max write, the writing thread and whether the worker was already running fn.
++type orderOps struct {
++	*fakeOps
++	running   atomic.Bool
++	setTIDs   []string
++	lateWrite atomic.Bool
++}
++
++func (o *orderOps) SetCPU(name, q string) error {
++	if o.running.Load() {
++		o.lateWrite.Store(true)
++	}
++	o.fakeOps.mu.Lock()
++	o.setTIDs = append(o.setTIDs, gettid())
++	o.fakeOps.mu.Unlock()
++	return o.fakeOps.SetCPU(name, q)
++}
++
++// The quota must be written by the dispatcher before the worker is woken, never by the worker thread
++// itself: a worker left throttled by its previous request could not run to unthrottle itself until
++// the next CFS period refill.
++func TestWorkerQuotaWrittenByDispatcherBeforeWake(t *testing.T) {
++	o := &orderOps{fakeOps: newFakeOps()}
++	p := NewWorkerPool(o, 2)
++	var workerTID string
++	for i := 0; i < 20; i++ {
++		st, err := p.Run("250", func(tid string) {
++			o.running.Store(true)
++			workerTID = tid
++			o.running.Store(false)
++		})
++		if err != nil || !st.Ran {
++			t.Fatalf("err=%v ran=%v", err, st.Ran)
++		}
++	}
++	if o.lateWrite.Load() {
++		t.Fatal("cpu.max written while fn was running")
++	}
++	o.fakeOps.mu.Lock()
++	defer o.fakeOps.mu.Unlock()
++	if len(o.setTIDs) != 20 {
++		t.Fatalf("cpu.max writes = %d, want 20", len(o.setTIDs))
++	}
++	for _, tid := range o.setTIDs {
++		if tid == workerTID {
++			t.Fatalf("cpu.max written on the worker thread %s", tid)
++		}
++	}
++}
 diff --git a/internal/config/config.go b/internal/config/config.go
 index 11da797..b368b95 100644
 --- a/internal/config/config.go
@@ -862,5 +919,5 @@ index 944b49c..0b32748 100644
  	for k, v := range wasmThreadOutput.Timings { // [wasabi-repro P4]
  		timesData[k] = v
 -- 
-2.48.1
+2.42.0.windows.2
 

@@ -1,4 +1,4 @@
-# Exp07 — Noisy neighbour & CPU isolation (spec §10)
+# opt06 — Exp07 noisy-neighbour protocol (spec §10) with P8 resident cgroup workers; Exp07 keys kept as is
 seed: 707
 repetitions: 3
 sample_interval_s: 1.0
@@ -25,11 +25,6 @@ groups:
       queue.sidecar.serving.knative.dev/memory-resource-limit: "64Mi"
   S: *base
   W: *base
-
-# opt05: re-run Exp07 II/III at A=0% on the current kernel with the formal and the opt WasmBox image,
-# to separate the kernel update (7.0.0-1013 -> 1017) from the image rebuild.
-images:
-  formal: deployment/images.formal.yaml
 
 # opt06: P8 resident cgroup worker threads vs P6/P7 and favordynmods, Exp07 load (B 20 RPS + aggressor A),
 # all variants on the same (P1-P8) WasmBox image and in the same batch. Each case is checked against the

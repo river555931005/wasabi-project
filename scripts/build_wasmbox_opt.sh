@@ -10,6 +10,8 @@ rm -rf build/wasmbox-src
 git clone --quiet --shared --no-checkout upstream/wasabi/wasmbox build/wasmbox-src
 git -C build/wasmbox-src checkout --quiet "$(git -C upstream/wasabi/wasmbox rev-parse HEAD)"
 for p in "$ROOT"/patches/wasmbox/*.patch; do git -C build/wasmbox-src apply --index "$p"; echo "applied $p"; done
+# gate: unit tests of the patched cgroup code (P8 worker pool; stdlib only), race detector, in the builder image
+docker run --rm -v "$ROOT/build/wasmbox-src":/src -w /src golang:1.22   go test -race -count=3 -timeout 300s ./internal/cgroup_manager/ || { echo "wasmbox cgroup_manager tests failed"; exit 1; }
 docker buildx build --load -t "${REGISTRY}/wasmbox:opt-${SHA}" build/wasmbox-src
 docker push "${REGISTRY}/wasmbox:opt-${SHA}"
 D=$(docker inspect --format '{{index .RepoDigests 0}}' "${REGISTRY}/wasmbox:opt-${SHA}")

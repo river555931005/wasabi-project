@@ -19,5 +19,7 @@ for pass in 1 2; do
   OPT06_VARIANTS=$FDM make opt06 || true
   bash scripts/cgroup_favordynmods.sh off
 done
-echo "=== analyze $(date -u)"; make analyze-opt06
+echo "=== analyze $(date -u)"; make analyze-opt06 | tee /tmp/opt06_analyze.txt
+# the passes above tolerate failures (pass 2 retries invalid runs); the batch only succeeds if none remain
+grep -q "^invalid runs: 0 of" /tmp/opt06_analyze.txt || { echo "opt06: invalid runs remain"; exit 1; }
 echo "opt06 batch done $(date -u)"

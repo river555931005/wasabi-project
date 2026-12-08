@@ -4,7 +4,7 @@
 # Non-fdm variants first, then the *_fdm variants with the host cgroup2 mount toggled; each pass twice
 # (2nd = resume: retries invalid runs only). The mount is restored on exit.
 set -euo pipefail
-cd ~/w/wasabi-project
+cd "$(dirname "$0")/../.."   # project root, wherever it is cloned
 NONFDM=nocg_cache,base,cachepool,cacheworkers
 FDM=cachepool_fdm,cacheworkers_fdm
 trap 'bash scripts/cgroup_favordynmods.sh off || true' EXIT

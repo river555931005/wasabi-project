@@ -247,3 +247,17 @@ def test_policy_projected_peak_guard_blocks_unsafe_raise():
 def test_policy_default_guard_unchanged():
     p = policy.DynamicOverbooking(policy.PolicyConfig(budget_mib=1000))
     assert p.cfg.guard == "ewma"
+
+
+def test_manifest_p8_cgroup_workers_env_opt_in():
+    apps = [{"app_id": "app000", "kind": "prime"}]
+
+    def env(**w):
+        spec = manifests.GroupSpec(group="S", apps=apps, wasmbox=manifests.WasmBoxEnv(**w))
+        d = next(yaml.safe_load_all(manifests.build(spec)[0]))
+        return {e["name"]: e.get("value") for e in d["spec"]["template"]["spec"]["containers"][0]["env"]}
+    # default: formal manifests unchanged (no P8 env at all)
+    assert not any(k.startswith("CGROUP_WORKERS") for k in env())
+    e = env(module_cache=True, cgroup_workers=True, cgroup_workers_max=64, cgroup_workers_prewarm=4)
+    assert e["CGROUP_WORKERS"] == "true" and e["CGROUP_WORKERS_MAX"] == "64" and e["CGROUP_WORKERS_PREWARM"] == "4"
+    assert e["PER_REQUEST_CGROUP"] == "true" and e["WASM_MODULE_CACHE"] == "true"

@@ -7,7 +7,7 @@ RUNEXP = taskset -c $(CPUS) $(PY)
 ARGS  ?=
 
 .PHONY: help preflight tools cluster knative-stock knative-fork build smoke pilot test traces \
-        exp01 exp02 exp03 exp04 exp05 exp06 exp07 exp08 all-stock all-fork analyze report clean-ns dry-run
+        exp01 exp02 exp03 exp04 exp05 exp06 exp07 exp08 opt06 analyze-opt06 all-stock all-fork analyze report clean-ns dry-run
 
 help:
 	@echo "preflight build smoke pilot exp01..exp08 analyze report  (ARGS='--dry-run|--case X|--runs N|--rerun|--group G')"
@@ -75,6 +75,10 @@ opt03:                ## optimisation: dynamic overbooking v2 (fork)
 	$(RUNEXP) experiments/opt03_overbooking/run.py $(ARGS)
 opt04:                ## optimisation: S sidecar memory / containerConcurrency under overload (stock)
 	$(RUNEXP) experiments/opt04_s_overload/run.py $(ARGS)
+opt06:                ## optimisation: P8 resident cgroup worker threads under Exp07 load (stock)
+	$(RUNEXP) experiments/opt06_cgroup_workers/run.py $(ARGS)
+analyze-opt06:
+	$(PY) scripts/analyze_opt06.py
 wasmbox-opt-image:
 	bash scripts/build_wasmbox_opt.sh
 analyze-opt:

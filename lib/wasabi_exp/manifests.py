@@ -87,6 +87,9 @@ class WasmBoxEnv:
     memory_limit_mb: int = 650000         # upstream value (readiness effectively disabled, W11)
     module_cache: bool = False            # P6 opt-in (optimisation experiments only); env added only when True
     cgroup_pool: bool = False             # P7 opt-in (optimisation experiments only); env added only when True
+    cgroup_workers: bool = False          # P8 opt-in: resident worker threads (opt06); env added only when True
+    cgroup_workers_max: int = 256         # P8 CGROUP_WORKERS_MAX (only emitted with cgroup_workers)
+    cgroup_workers_prewarm: int = 0       # P8 CGROUP_WORKERS_PREWARM (only emitted with cgroup_workers)
 
 
 @dataclass
@@ -161,6 +164,10 @@ def _wasmbox_container(spec: GroupSpec, sub_path: str) -> dict:
         env["WASM_MODULE_CACHE"] = "true"
     if w.cgroup_pool:    # P7
         env["CGROUP_POOL"] = "true"
+    if w.cgroup_workers:  # P8 (needs PER_REQUEST_CGROUP=true; takes precedence over P7)
+        env["CGROUP_WORKERS"] = "true"
+        env["CGROUP_WORKERS_MAX"] = str(w.cgroup_workers_max)
+        env["CGROUP_WORKERS_PREWARM"] = str(w.cgroup_workers_prewarm)
     envl = [{"name": k, "value": v} for k, v in env.items()]
     envl.insert(1, {"name": "POD_UID", "valueFrom": {"fieldRef": {"fieldPath": "metadata.uid"}}})
     return {

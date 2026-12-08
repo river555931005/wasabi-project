@@ -175,3 +175,9 @@ make analyze && make report
     結果：核心與映像都不是原因（新核心上兩種映像都重現正式 Exp07）；差異來自負載型態（並行搬移執行緒的鎖競爭）。
     之後加跑 III＋P6/P7、III＋P6/P7＋favordynmods、III＋favordynmods（各 3 次，job opt05b/c/d），共 21 run 全部有效；
     favordynmods 由 job 開啟、trap 關閉，每個 run 檢查掛載狀態。分析：`scripts/analyze_opt05.py`。
+20. **opt06：WasmBox P8 常駐 cgroup worker（2026-12-08，組員 PR #1）**。審查後在合併前修正：`cpu.max` 改由派送端在喚醒 worker 前寫入
+    （原本由 worker 自己寫，若 cgroup 仍在 throttle 會多等最多一個 CFS 週期），並在 `scripts/build_wasmbox_opt.sh` 加上
+    `go test -race -count=3 ./internal/cgroup_manager/`（在 golang:1.22 容器中執行）作為建置把關。`opt06_batch.sh` 在兩輪後仍有 invalid run 時回傳失敗。
+    VM 12/8 07:28 UTC 開機，job `opt06`：`make wasmbox-opt-image`（Go 測試通過，映像 `wasmbox@sha256:6d93cb80…`，patches-sha `aef045f24f2f`）→ smoke 全部 PASS
+    → 第一輪 non-fdm 30 個、fdm 6 個 run 全部有效 → 第二輪全部跳過 → `make analyze-opt06`（invalid 0 of 36）。09:15 UTC 完成、掛載已恢復、VM 已停止。
+    本機資料：`../wasabi_opt06_light_20261208.tgz`（不含 requests.csv）；日誌 `results/vm_logs/opt06.log`。

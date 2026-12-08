@@ -51,6 +51,7 @@ COLUMNS = ["request_id", "app_id", "class", "input_id", "scheduled_ms", "send_ms
            "instantiate_us", "call_us", "server_recv_unix_us", "server_proc_start_unix_us", "memory_request",
            "cpu_quota", "send_lag_ms", "wasmbox_breakdown"]
 # wasmbox_breakdown (optimisation experiments, P6/P7 headers): "engine_us|cgroup_setup_us|cgroup_release_us|exec_us|cache_hit";
+# P8 images append "|workers_mode|worker_new" (worker|fallback|off, true|false); older images end after cache_hit.
 # NA when the image does not send those headers (all formal runs).
 
 
@@ -147,6 +148,8 @@ class LoadGen:
                     row["wasmbox_breakdown"] = "|".join(h.get(k, "NA") for k in (
                         "Wasmbox-Engine-Us", "Wasmbox-Cgroup-Setup-Us", "Wasmbox-Cgroup-Release-Us",
                         "Wasmbox-Exec-Us", "Wasmbox-Module-Cache-Hit"))
+                    if "Wasmbox-Cgroup-Workers" in h:  # P8
+                        row["wasmbox_breakdown"] += "|" + h["Wasmbox-Cgroup-Workers"] + "|" + h.get("Wasmbox-Worker-New", "NA")
                 if resp.status == 200:
                     got = text.removeprefix("WASM output: ").strip()
                     exp = self.golden.get(r.input_id)

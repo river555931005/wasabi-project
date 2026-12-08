@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuild ONLY the WasmBox image with all patches (P1-P7; P6/P7 are opt-in, default off) for the
+# Rebuild ONLY the WasmBox image with all patches (P1-P8; P6/P7/P8 are opt-in, default off) for the
 # optimisation experiments. The formal-run image reference is kept in deployment/images.formal.yaml.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
@@ -15,8 +15,9 @@ docker push "${REGISTRY}/wasmbox:opt-${SHA}"
 D=$(docker inspect --format '{{index .RepoDigests 0}}' "${REGISTRY}/wasmbox:opt-${SHA}")
 NATIVE=$(grep '^native:' deployment/images.formal.yaml | awk '{print $2}')
 cat > deployment/images.yaml <<YAML
-# optimisation experiments (opt01-opt04): WasmBox rebuilt with P1-P7 by scripts/build_wasmbox_opt.sh
-# formal runs used deployment/images.formal.yaml
+# optimisation experiments: WasmBox rebuilt with every patches/wasmbox/*.patch by scripts/build_wasmbox_opt.sh
+# (opt01-opt05 used the P1-P7 build; opt06 needs P8). formal runs used deployment/images.formal.yaml
+# patches-sha: ${SHA}
 native: ${NATIVE}
 wasmbox: ${D}
 YAML

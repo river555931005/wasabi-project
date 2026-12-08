@@ -1,0 +1,57 @@
+# Exp07 — Noisy neighbour & CPU isolation (spec §10)
+seed: 707
+repetitions: 3
+sample_interval_s: 1.0
+outer_cpu_m: 2000               # outer budget (II/III: one pod limit; IV: 2 pods x 1000m)
+pod_mem: {mem_request: "1Gi", mem_limit: "2Gi"}   # memory never the bottleneck
+aggressor: {input: prime-high, memory_request: 64}
+victim: {input: prime-low, memory_request: 32, rps: 20}
+levels_pct: [0, 50, 100, 200]   # aggressor CPU demand as % of one core
+quotas_mc: {A: 1000, B: 1000}   # per-request thread-cgroup quota (WasmBox semantics: per invocation!)
+warmup_s: 20
+measure_s: 120
+request_timeout_s: 60
+cgroup_snapshot_interval_s: 0.5
+perf: {enabled: true, events: "task-clock,context-switches,cpu-migrations,cycles,instructions"}
+quota_microbench: {input: prime-high, quotas_mc: [250, 500, 1000], repeats: 5}
+memory_aggressor: {input: mem-224-hold, memory_request: 256, streams: 3, pod_mem_limit: "1Gi"}
+groups:
+  default: &base
+    scaling: {min_scale: 1, max_scale: 1, initial_scale: 1, metric: concurrency, window: "60s"}
+    annotations: &qp
+      queue.sidecar.serving.knative.dev/cpu-resource-request: "50m"
+      queue.sidecar.serving.knative.dev/cpu-resource-limit: "200m"
+      queue.sidecar.serving.knative.dev/memory-resource-request: "32Mi"
+      queue.sidecar.serving.knative.dev/memory-resource-limit: "64Mi"
+  S: *base
+  W: *base
+
+# opt05: re-run Exp07 II/III at A=0% on the current kernel with the formal and the opt WasmBox image,
+# to separate the kernel update (7.0.0-1013 -> 1017) from the image rebuild.
+images:
+  formal: deployment/images.formal.yaml
+
+# opt06: P8 resident cgroup worker threads vs P6/P7 and favordynmods, Exp07 load (B 20 RPS + aggressor A),
+# all variants on the same (P1-P8) WasmBox image and in the same batch. Each case is checked against the
+# host cgroup2 mount (favordynmods on/off); the batch runs the *_fdm variants in a separate pass.
+opt:
+  variants:               # WasmBoxEnv overrides (host_favordynmods is a host-mount requirement, not env)
+    nocg_cache:     {per_request_cgroup: false, module_cache: true}          # II lower bound, same P6
+    base:           {}                                                       # P6/P7/P8 off (upstream path)
+    cachepool:      {module_cache: true, cgroup_pool: true}                  # opt05 best without fdm
+    cacheworkers:   {module_cache: true, cgroup_workers: true}               # P6 + P8
+    cachepool_fdm:  {module_cache: true, cgroup_pool: true, host_favordynmods: true}   # opt05 best overall
+    cacheworkers_fdm: {module_cache: true, cgroup_workers: true, host_favordynmods: true}
+  noisy:                  # (variant, aggressor level %)
+    - [nocg_cache, 0]
+    - [base, 0]
+    - [cachepool, 0]
+    - [cacheworkers, 0]
+    - [cachepool_fdm, 0]
+    - [cacheworkers_fdm, 0]
+    # isolation must still hold with reused worker cgroups under an aggressor
+    - [cachepool, 100]
+    - [cacheworkers, 100]
+    - [cachepool, 200]
+    - [cacheworkers, 200]
+  microbench: [cachepool, cacheworkers]   # sequential 250/500/1000m quota check (Exp07 quota_microbench)

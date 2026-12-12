@@ -1,0 +1,14 @@
+<section id="problems" lang="zh-Hant-TW">
+<p class="eyebrow">現有的問題</p>
+<h2 class="title">上游實作與論文之間的落差</h2>
+<div class="grid3">
+<div class="card problem rise" style="--i:0"><p class="code">W13 · 正確性</p><h3>記憶體洩漏</h3><p class="body">wasmtime 物件從不釋放，每個請求永久多佔它碰過的記憶體，直到 OOM</p></div>
+<div class="card problem rise" style="--i:1"><p class="code">K11 · 正確性</p><h3>喚醒死鎖</h3><p class="body">放不下的大請求拿走唯一的喚醒 token 又不傳下去，放得下的請求永遠不會被叫醒</p></div>
+<div class="card problem rise" style="--i:2"><p class="code">K9 · 公平性</p><h3>插隊與餓死</h3><p class="body">新請求不管有沒有人在等，放得下就插隊；大請求最多被餓死 6.3 s</p></div>
+<div class="card problem rise" style="--i:3"><p class="code">W1／W2 · 功能</p><h3>資源 header 被忽略</h3><p class="body">配額寫死為 1 core／1000 MiB，參數還傳反，每個請求的配額無法設定</p></div>
+<div class="card problem rise" style="--i:4"><p class="code">W6 · 效能</p><h3>每請求固定成本</h3><p class="body">每次重建 engine、載入模組、把 thread 搬進 cgroup：warm 約 11 ms，native 1.8 ms</p></div>
+<div class="card takeaway rise" style="--i:5"><h3>我們的順序</h3><p class="body">先修正確性，量到的才是設計本身；再把每請求的成本降下來。</p></div>
+</div>
+<div class="pg"></div>
+<aside>讀原始碼和跑實驗時，我們發現作者公開的實作有幾個問題。最嚴重的是記憶體洩漏：wasmtime 的物件從來不釋放，每個請求都會永久佔用記憶體，跑一陣子就 OOM，不修的話量到的都是洩漏。第二個是我們新發現的喚醒死鎖。第三是排隊會被插隊，大請求可能被餓死 6 秒多。還有資源 header 被忽略，以及每個請求都要重建 runtime、搬 thread 進 cgroup 的固定成本。所以我們的策略是先修正確性，再降低成本。</aside>
+</section>

@@ -1,0 +1,31 @@
+<section id="design" lang="zh-Hant-TW">
+<p class="eyebrow">論文介紹</p>
+<h2 class="title">核心設計：階層式兩層隔離</h2>
+<div class="row grow" style="align-items:flex-start;">
+<div class="rise" style="--i:0; width:1000px; background:#FDFCF8; border:3px dashed #8A93A3; border-radius:28px; padding:28px; box-sizing:border-box;">
+<p class="body" style="color:#14213D; font-weight:700; margin:0 0 20px;">WasmBox：一個 Pod，Kubernetes 看到的仍是普通 container</p>
+<div class="row" style="gap:24px; align-items:stretch;">
+<div style="width:200px; background:#E9ECF2; border-radius:16px; padding:24px; box-sizing:border-box;">
+<p class="body" style="color:#14213D; font-weight:700; margin:0 0 8px;">queue-proxy</p>
+<p class="body">sidecar：admission、回報在途資源</p>
+</div>
+<div class="grow" style="background:#EEF4E4; border:2px solid #7BA23F; border-radius:16px; padding:24px; box-sizing:border-box;">
+<p class="body" style="color:#14213D; font-weight:700; margin:0 0 16px;">multiplexer container（Go）</p>
+<div class="grid3" style="gap:16px;">
+<div style="background:#FDFCF8; border:2px solid #4E7A1E; border-radius:12px; padding:16px; box-sizing:border-box;"><p class="lead" style="color:#14213D; font-weight:700;">App A</p><p class="body">Wasm 模組</p><p class="code ok" style="margin:8px 0 0;">cgroup</p></div>
+<div style="background:#FDFCF8; border:2px solid #4E7A1E; border-radius:12px; padding:16px; box-sizing:border-box;"><p class="lead" style="color:#14213D; font-weight:700;">App B</p><p class="body">Wasm 模組</p><p class="code ok" style="margin:8px 0 0;">cgroup</p></div>
+<div style="background:#FDFCF8; border:2px solid #4E7A1E; border-radius:12px; padding:16px; box-sizing:border-box;"><p class="lead" style="color:#14213D; font-weight:700;">App C</p><p class="body">Wasm 模組</p><p class="code ok" style="margin:8px 0 0;">cgroup</p></div>
+</div>
+</div>
+</div>
+</div>
+<div class="col grow" style="gap:28px;">
+<div class="rise" style="--i:1"><p class="code ok">外層 · 粗粒度</p><p class="body"><b>container</b>（containerd、cgroup、namespace）。控制面不用改，也能和一般 container 共存。</p></div>
+<div class="rise" style="--i:2"><p class="code ok">內層 · 記憶體</p><p class="body"><b>Wasm SFI</b>：線性記憶體邊界、控制流完整性；WASI 權限預設全拒。</p></div>
+<div class="rise" style="--i:3"><p class="code ok">內層 · CPU</p><p class="body"><b>threaded cgroup</b>：每個請求一個，可以給不到一核的配額。</p></div>
+</div>
+</div>
+<p class="src">container 與 sidecar 的成本由同一個 WasmBox 裡的所有 app 分攤（論文 §3.1）</p>
+<div class="pg"></div>
+<aside>這是 Wasabi 的核心，也是跟虛擬化最相關的部分。外層是 container，論文把它叫做 WasmBox，在 Kubernetes 看來就是一個普通的 Pod，所以平台完全不用改。WasmBox 裡面有一個 multiplexer container，同時跑很多不同 app 的 Wasm 模組。內層有兩種隔離：記憶體靠 Wasm 的軟體式隔離 SFI，每個模組只能存取自己的線性記憶體；CPU 則是每個請求建立一個 threaded cgroup 來限制配額。這樣 container 和 sidecar 的成本就由很多 app 一起分攤。</aside>
+</section>

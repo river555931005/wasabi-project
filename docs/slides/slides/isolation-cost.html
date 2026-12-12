@@ -1,0 +1,15 @@
+<section id="isolation-cost" lang="zh-Hant-TW">
+<p class="eyebrow">我們的優化 · 主軸</p>
+<h2 class="title">每請求 CPU 隔離的延遲成本，一路降到 0</h2>
+<div class="col" style="gap:20px;">
+<div class="row rise" style="--i:0; gap:32px; align-items:center;"><div style="width:520px;"><p class="lead" style="color:#14213D; font-weight:700;">上游作法</p><p class="body">每請求建 cgroup、搬 thread</p></div><div style="width:879px; height:48px; background:#B8BEC9; border-radius:8px;"></div><p class="lead mono" style="color:#14213D; font-weight:700;">15.7 ms</p></div>
+<div class="row rise" style="--i:1; gap:32px; align-items:center;"><div style="width:520px;"><p class="lead" style="color:#14213D; font-weight:700;">P6＋P7</p><p class="body">模組快取＋cgroup 重用</p></div><div style="width:833px; height:48px; background:#B8BEC9; border-radius:8px;"></div><p class="lead mono" style="color:#14213D; font-weight:700;">14.9 ms</p></div>
+<div class="row rise" style="--i:2; gap:32px; align-items:center;"><div style="width:520px;"><p class="lead" style="color:#14213D; font-weight:700;">P6＋P7＋favordynmods</p><p class="body">要改整台主機的 cgroup 掛載</p></div><div style="width:344px; height:48px; background:#6E7F9E; border-radius:8px;"></div><p class="lead mono" style="color:#14213D; font-weight:700;">6.2 ms</p></div>
+<div class="row rise" style="--i:3; gap:32px; align-items:center;"><div style="width:520px;"><p class="lead" style="color:#4E7A1E; font-weight:700;">P6＋P8 常駐 worker</p><p class="body">只改 WasmBox，隔離仍在</p></div><div style="width:340px; height:48px; background:#4E7A1E; border-radius:8px;"></div><p class="lead mono" style="color:#4E7A1E; font-weight:700;">6.1 ms</p></div>
+<div class="row rise" style="--i:4; gap:32px; align-items:center;"><div style="width:520px;"><p class="lead" style="color:#14213D; font-weight:700;">不用 cgroup（下限）</p><p class="body">沒有 CPU 隔離</p></div><div style="width:324px; height:48px; border:3px dashed #4A5568; border-radius:8px; box-sizing:border-box;"></div><p class="lead mono" style="color:#14213D; font-weight:700;">5.8 ms</p></div>
+</div>
+<p class="callout rise" style="--i:5; margin-top:36px;">根因（opt05）：搬 thread 進 cgroup 要搶核心的 cgroup_threadgroup_rwsem，並行時每次約 4 ms</p>
+<p class="src">B 的 P99 延遲；Exp07 負載（同一個 WasmBox，B 以 20 RPS 持續送出），opt06 同批 3 次中位數</p>
+<div class="pg"></div>
+<aside>這是我們優化的主軸。在 Exp07 的負載下，同一個 WasmBox 裡 B 以每秒 20 個請求持續送出，我們看 B 的 P99 延遲。上游作法是 15.7 毫秒；加上模組快取和 cgroup 重用只降到 14.9，幾乎沒用。我們追查發現，真正的成本是「把 thread 搬進 cgroup」：寫 cgroup.threads 要搶核心裡的一把鎖，並行時每次大約 4 毫秒。主機開 favordynmods 可以解決，降到 6.2，但要改整台主機。我們的 P8 只改 WasmBox，就降到 6.1 毫秒，和完全不用 cgroup 的 5.8 幾乎一樣，而且 CPU 隔離還在。</aside>
+</section>

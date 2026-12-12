@@ -1,0 +1,12 @@
+<section id="scheduling" lang="zh-Hant-TW">
+<p class="eyebrow">我們的優化</p>
+<h2 class="title">排程與資源管理</h2>
+<div class="grid3">
+<div class="card rise" style="--i:0"><p class="code ok">O1 · fork patch F3</p><h3>firstfit 排隊策略</h3><p class="num">−28%</p><p class="body">高負載混合流量的 P99，goodput 不變；大請求最多被插隊 2 s（原本可被餓死 6.3 s）</p></div>
+<div class="card rise" style="--i:1"><p class="code ok">O6 · policy.py</p><h3>動態超額預訂 v2</h3><p class="num">1/3 → 0</p><p class="body">同步尖峰下發生 OOM 的 run；代價是這種情況下不再調高超額比例</p></div>
+<div class="card rise" style="--i:2"><p class="code ok">O7 · Knative 設定</p><h3>共享組設並行上限</h3><p class="num">約 19×</p><p class="body">containerConcurrency = 8 後，過載 goodput 6.9 → 130 RPS；更正了「共享就會崩潰」的解讀</p></div>
+</div>
+<p class="callout warn rise" style="--i:3; margin-top:40px;">沒效果的也照實報告：O2 讓 CPU gate 每 5 ms 重新檢查，只改善 2–4%，所以建議直接關閉 gate</p>
+<div class="pg"></div>
+<aside>其他優化快速帶過。O1：上游的佇列會被插隊，我們做了 firstfit 策略，依到達順序 backfill、最多讓大請求等 2 秒，高負載 P99 降 28%。O6：動態超額預訂在尖峰同步時會 OOM，v2 先預估峰值再決定要不要調高，OOM 從三分之一降到 0。O7：我們原本以為共享 runtime 過載會崩潰，後來發現只是沒設並行上限，設成 8 之後 goodput 提高約 19 倍。另外 O2 幾乎沒效果，我們也照實報告。</aside>
+</section>

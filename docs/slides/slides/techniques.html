@@ -1,0 +1,27 @@
+<section id="techniques" lang="zh-Hant-TW">
+<p class="eyebrow">論文介紹</p>
+<h2 class="title">三項配套技術</h2>
+<div class="grid3">
+<div class="card rise" style="--i:0">
+<p class="code ok">§3.2</p>
+<h3>依資源量自動擴縮</h3>
+<p class="body mono" style="color:#14213D; background:#EEF4E4; border-radius:12px; padding:16px 20px; margin:8px 0 16px;">n = Σ(R_run + R_queue)<br>÷ (R_WB × (1 + r_OC))</p>
+<p class="body">依請求宣告的記憶體決定要幾個 WasmBox，不看請求數；在途需求歸零就縮到 0。</p>
+</div>
+<div class="card rise" style="--i:1">
+<p class="code ok">§3.3</p>
+<h3>資源感知的 admission</h3>
+<p class="body">queue-proxy 用「以 MB 為單位的號誌」決定：放得下就放行，否則排隊，佇列滿就回 503。</p>
+<p class="body" style="margin-top:16px;">容量可放大為 (1 + r_OC) 倍來超額配置，預設 r_OC = 40%；論文以 swap 當尖峰的安全閥。</p>
+</div>
+<div class="card rise" style="--i:2">
+<p class="code ok">§3.4</p>
+<h3>記憶體預配置</h3>
+<p class="body">Wasm 配置記憶體比 native 更耗 CPU，在不到一核的配額下效能衰退不成比例。</p>
+<p class="body" style="margin-top:16px;">每個 WasmBox 維護記憶體池，模組啟動時預先配置約 20% 的上限。</p>
+</div>
+</div>
+<p class="callout rise" style="--i:3; margin-top:40px;">安全模型：每個請求建立獨立的 runtime 實例與 threaded cgroup，用完即銷毀，避免請求之間的狀態洩漏（§4）</p>
+<div class="pg"></div>
+<aside>除了兩層隔離，論文還有三項配套。第一是擴縮：一個 WasmBox 裡的函式資源需求差很多，所以用請求宣告的記憶體量來算需要幾個 WasmBox，公式是在途需求總和除以每個 WasmBox 的容量乘上超額比例。第二是 admission：queue-proxy 用一個以 MB 計的號誌來放行或排隊，還可以超額配置，預設 40%。第三是記憶體預配置，預先配置 20%。另外安全模型很重要：每個請求都建立新的 runtime 和 cgroup，用完就丟。這點後面會變成效能問題的來源。</aside>
+</section>

@@ -1,0 +1,26 @@
+<section id="insight" lang="zh-Hant-TW">
+<p class="eyebrow">動機背景</p>
+<h2 class="title">關鍵觀察：把 app 合併，負載就變平穩</h2>
+<div class="row grow">
+<div class="col" style="width:760px;">
+<div class="card good rise" style="--i:0">
+<h3>論文 Fig. 1</h3>
+<p class="body">Azure Functions、IBM Cloud Code Engine、Huawei FaaS 三組 trace：合併的 app 越多，呼叫量的變異係數（CV）越小。</p>
+</div>
+<div class="card rise" style="--i:1">
+<h3>如果不同 app 能安全地共享資源</h3>
+<ul class="body" style="margin:0; padding-left:32px;">
+<li>warm container 被重用的機率提高，冷啟動變少</li>
+<li>合併後的流量比較平穩，需要的擴縮次數變少</li>
+</ul>
+</div>
+</div>
+<div class="col grow">
+<p class="lead rise" style="--i:2">WebAssembly 啟動快、記憶體小，又有軟體式隔離（SFI），但既有做法各有缺點：</p>
+<div class="card problem rise" style="--i:3"><h3>做法 A：Wasm 專用平台（如 Faasm）</h3><p class="body">跑不了既有的 container 應用，還要重做控制面與 sidecar 提供的網路、監控能力。</p></div>
+<div class="card problem rise" style="--i:4"><h3>做法 B：Wasm 直接接上 container 平台</h3><p class="body">如 Knative＋WasmEdge、SpinKube：每個 sandbox 仍配一組 sidecar、每個 app 一個 Pod，太粗糙。</p></div>
+</div>
+</div>
+<div class="pg"></div>
+<aside>論文的關鍵觀察是 Fig. 1：把越多 app 的流量合在一起，變異係數越小。如果不同 app 可以安全地共用資源，warm container 更容易被重用，流量也更平穩。WebAssembly 很適合做這件事：啟動快、記憶體小、有 SFI 隔離。但現有做法有兩種問題：Faasm 這類專用平台無法跑既有 container；直接把 Wasm 接上 Knative 的做法，每個 sandbox 還是一組 sidecar、一個 app 一個 Pod，Wasm 的優勢被抵消。Wasabi 想走第三條路。</aside>
+</section>

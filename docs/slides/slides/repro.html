@@ -1,0 +1,29 @@
+<section id="repro" lang="zh-Hant-TW">
+<p class="eyebrow">重現</p>
+<h2 class="title">我們的重現：機制與趨勢是否成立</h2>
+<div class="row grow" style="align-items:flex-start;">
+<div class="card rise" style="--i:0; width:460px;">
+<h3>實驗環境</h3>
+<ul class="body" style="margin:0; padding-left:28px;">
+<li>單節點 VM，8 vCPU</li>
+<li>Kubernetes 1.30＋Knative 1.15.2</li>
+<li>作者公開的 pinned 原始碼＋最小修正</li>
+<li>四組對照：N native、W 一 app 一個 WasmBox、S 共享、F 完整 Wasabi</li>
+<li>8 項實驗，626 個有效 run</li>
+</ul>
+</div>
+<div class="grow rise" style="--i:1">
+<table class="tbl">
+<tr><th style="width:34%">論文主張</th><th style="width:46%">我們的結果</th><th style="width:20%">判定</th></tr>
+<tr><td>跨 app 共享大幅降低配置</td><td>Azure trace：記憶體少 3.6×、CPU 少 5.7×</td><td class="ok">趨勢一致</td></tr>
+<tr><td>Pod 建立數減少 &gt;98%</td><td>78 個 → 1 個（−98.7%）</td><td class="ok">一致</td></tr>
+<tr><td>資源感知佇列避免失敗</td><td>過載時從崩潰變成可控的 503，0 次 OOM</td><td class="ok">一致</td></tr>
+<tr><td>約 40% 超額配置幾乎不影響效能</td><td>尖峰同步時直接 OOM（我們依慣例關閉 swap）</td><td class="bad">部分一致</td></tr>
+<tr><td>multiplexer 開銷約 1 ms</td><td>warm 約 11 ms；每請求 cgroup P99 約 11 ms</td><td class="bad">不一致</td></tr>
+</table>
+</div>
+</div>
+<p class="src">倍數比論文小：我們是 20 個 app、單節點，論文是 300 個 app、8 節點</p>
+<div class="pg"></div>
+<aside>我們在單一 8 vCPU 的 VM 上，用作者公開的原始碼重現，比較四組：native、一個 app 一個 WasmBox、共享 WasmBox，以及完整的 Wasabi。一共跑了 8 項實驗、626 個有效的 run。結論是：共享省資源、Pod 數大幅減少、資源感知佇列避免崩潰，這些趨勢都成立，只是倍數比較小，因為我們只有 20 個 app。不一致的是超額配置和每請求的開銷：論文說 multiplexer 開銷約 1 ms，我們量到大約 11 ms。這個落差就是下一張要講的問題。</aside>
+</section>

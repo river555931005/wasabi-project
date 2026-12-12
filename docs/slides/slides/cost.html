@@ -1,0 +1,17 @@
+<section id="cost" lang="zh-Hant-TW">
+<p class="eyebrow">動機背景</p>
+<h2 class="title">Serverless 並不便宜</h2>
+<div class="row grow">
+<div class="col" style="width:600px; gap:56px; justify-content:center;">
+<div class="stat rise" style="--i:0"><p class="num">2.43×</p><p class="body">AWS Lambda 的單位成本是 Fargate 的 2.43 倍、EC2 的 2.09 倍</p></div>
+<div class="stat rise" style="--i:1"><p class="num">−90%</p><p class="body">Prime Video 從 Lambda 改回單體架構後，成本下降的幅度</p></div>
+</div>
+<div class="col grow" style="justify-content:center;">
+<div class="card rise" style="--i:2"><h3>原因 1：隔離開銷太高</h3><p class="body">函式執行時間短、每次用量小、多租戶密度高。VM、container、sidecar 這些隔離機制本身佔的資源比例變大，冷啟動相對於執行時間也被放大。</p></div>
+<div class="card rise" style="--i:3"><h3>原因 2：保守的擴縮造成浪費</h3><p class="body">為了避免冷啟動，執行後讓 container 繼續存活（keep-alive）。這些資源閒置著，卻不能給其他 app 使用，成本最後轉嫁給使用者。</p></div>
+</div>
+</div>
+<p class="src">資料來源：論文 §1 引用的成本研究</p>
+<div class="pg"></div>
+<aside>先講動機。論文引用的研究指出，AWS Lambda 的單位成本是 Fargate 的 2.43 倍、EC2 的 2.09 倍；Prime Video 把服務從 Lambda 改回單體架構後，成本降了 90%。論文把原因歸成兩類：第一是隔離開銷，函式很短很小，隔離機制本身就佔了很大比例；第二是為了避免冷啟動而做的 keep-alive，閒置的資源沒辦法給別人用。</aside>
+</section>

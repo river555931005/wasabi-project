@@ -1,0 +1,13 @@
+<section id="conclusion" class="dark" lang="zh-Hant-TW">
+<p class="eyebrow">總結與結論</p>
+<h2 class="title">我們學到的四件事</h2>
+<div class="col" style="gap:32px;">
+<div class="row rise" style="--i:0; gap:32px; align-items:flex-start;"><p class="num" style="font-size:40px; color:#A8D46F; width:64px;">01</p><p class="lead" style="color:#F7F5F0; width:1500px;"><b>兩層隔離的設計成立</b>：共享讓記憶體配置少 3.6 倍、CPU 少 5.7 倍，Pod 建立數減少 98%</p></div>
+<div class="row rise" style="--i:1; gap:32px; align-items:flex-start;"><p class="num" style="font-size:40px; color:#A8D46F; width:64px;">02</p><p class="lead" style="color:#F7F5F0; width:1500px;"><b>收益主要來自跨 app 共享</b>、減少 keep-alive，不是分攤 container 開銷；尖峰同步時共享就沒有好處</p></div>
+<div class="row rise" style="--i:2; gap:32px; align-items:flex-start;"><p class="num" style="font-size:40px; color:#A8D46F; width:64px;">03</p><p class="lead" style="color:#F7F5F0; width:1500px;"><b>公開實作要先修正</b>：記憶體洩漏、喚醒死鎖、插隊餓死，否則量到的不是設計本身</p></div>
+<div class="row rise" style="--i:3; gap:32px; align-items:flex-start;"><p class="num" style="font-size:40px; color:#A8D46F; width:64px;">04</p><p class="lead" style="color:#F7F5F0; width:1500px;"><b>每請求 CPU 隔離的成本可以消除</b>：P8 讓有隔離和不用 cgroup 一樣快，而且不必改主機</p></div>
+</div>
+<p class="lead rise" style="--i:4; margin-top:48px; font-size:24px;">限制：單節點；作者公開的原始碼不等於論文用的映像；依 Kubernetes 慣例關閉 swap</p>
+<div class="pg"></div>
+<aside>最後總結四點。第一，Wasabi 兩層隔離的設計是成立的，我們的重現也看到共享大幅降低資源配置、Pod 數減少 98%。第二，收益主要來自跨 app 共享和減少 keep-alive，但如果各 app 的尖峰同時出現，共享就沒有好處。第三，作者公開的實作有洩漏和死鎖等問題，要先修好，量到的才是設計本身。第四是我們最主要的貢獻：每請求 CPU 隔離的延遲成本原本被當成必要的代價，我們找出它在核心裡的來源，用 P8 只改 WasmBox 就把它消除。限制方面，我們只有單節點，用的是公開原始碼而不是論文的映像，也沒有開 swap。</aside>
+</section>

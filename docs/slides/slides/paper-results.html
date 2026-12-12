@@ -1,0 +1,17 @@
+<section id="paper-results" lang="zh-Hant-TW">
+<p class="eyebrow">論文介紹</p>
+<h2 class="title">論文結果：共享帶來大幅節省</h2>
+<div class="grid4">
+<div class="stat rise" style="--i:0"><p class="num">10.47×</p><p class="body">記憶體配置（GB·s）比 Knative（每 Pod 並行 1）少</p></div>
+<div class="stat rise" style="--i:1"><p class="num">13.54×</p><p class="body">CPU 配置比 Knative（每 Pod 並行 1）少</p></div>
+<div class="stat rise" style="--i:2"><p class="num">&gt;98%</p><p class="body">Pod 建立數減少的比例</p></div>
+<div class="stat rise" style="--i:3"><p class="num">42% → 0</p><p class="body">從 0 擴起的突發中，因資源不足而失敗的請求</p></div>
+</div>
+<div class="row" style="margin-top:56px;">
+<div class="card grow rise" style="--i:4"><h3>和其他 Wasm 方案比</h3><p class="body">相對 Knative＋WasmEdge 與 Spin，記憶體配置仍少 8.2–9.8 倍、CPU 少 9.7–12.6 倍。實驗規模：300 個 app、超過 12.5 萬次呼叫、2 小時。</p></div>
+<div class="card good grow rise" style="--i:5"><h3>收益從哪裡來</h3><p class="body">作者推論：分攤 container 開銷只帶來約 1.19 倍；大部分收益來自跨租戶共享、減少 keep-alive 的浪費。</p></div>
+</div>
+<p class="src">資料來源：論文 §6.2–§6.4；環境為 8 節點叢集，Azure Functions trace 重放</p>
+<div class="pg"></div>
+<aside>論文的主要結果：和 Knative 比，記憶體配置少 10.47 倍、CPU 少 13.54 倍，Pod 建立數減少超過 98%。資源感知的佇列讓從 0 擴起時的失敗率從 42% 降到 0。和 Knative 加 WasmEdge、Spin 這些 Wasm 方案比，也還少了 8 到 13 倍。作者的分析很關鍵：分攤 container 開銷只帶來約 1.19 倍，大部分的收益來自不同租戶共享資源、減少 keep-alive。這點我們的重現也有驗證。</aside>
+</section>

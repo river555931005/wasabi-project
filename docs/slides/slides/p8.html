@@ -1,0 +1,33 @@
+<section id="p8" lang="zh-Hant-TW">
+<p class="eyebrow">我們的優化 · O8</p>
+<h2 class="title">P8：讓 thread 只搬進 cgroup 一次</h2>
+<div class="row" style="align-items:stretch;">
+<div class="card problem grow rise" style="--i:0">
+<h3>原本：每個請求都做一遍</h3>
+<ol class="body" style="margin:0; padding-left:32px;">
+<li>建立 cgroup 目錄，設為 threaded</li>
+<li>把 TID 寫進 cgroup.threads（並行時搶核心鎖）</li>
+<li>執行 Wasm</li>
+<li>把 thread 搬回、刪除 cgroup</li>
+</ol>
+</div>
+<div class="card good grow rise" style="--i:1">
+<h3>P8：常駐 worker thread</h3>
+<ol class="body" style="margin:0; padding-left:32px;">
+<li>worker 建立時搬進自己的 cgroup，只搬一次</li>
+<li>每個請求：派工端先寫 cpu.max，重設 CFS 配額</li>
+<li>在 worker 的固定 thread 上執行 Wasm</li>
+<li>全忙或失敗就退回原路徑，不用舊配額執行</li>
+</ol>
+</div>
+</div>
+<div class="grid4" style="margin-top:48px;">
+<div class="stat rise" style="--i:2"><p class="num">−98%</p><p class="body">cgroup 設定時間，4,042 → 68 µs</p></div>
+<div class="stat rise" style="--i:3"><p class="num">6.1 ms</p><p class="body">B 的 P99（原 14.9，無隔離 5.8）</p></div>
+<div class="stat rise" style="--i:4"><p class="num">8.2 ms</p><p class="body">aggressor 200% 下 B 的 P99（原 19.4）</p></div>
+<div class="stat rise" style="--i:5"><p class="num">4:2:1</p><p class="body">250／500／1000m 配額仍正確生效</p></div>
+</div>
+<p class="src">opt06：36 個 run 全部有效，事先定好的四項判讀標準全部達成；不需改主機設定</p>
+<div class="pg"></div>
+<aside>P8 的想法很簡單：既然搬 thread 很貴，就只搬一次。我們讓每個 worker 是一條固定的 OS thread，建立時就搬進自己專屬的 cgroup，之後每個請求只要改寫 cpu.max，這個寫入不需要搶那把鎖，還會順便重設 CFS 配額，讓上一個請求的 throttle 不會延續。如果 worker 都在忙或出錯，就退回原本的路徑，絕對不會用舊的配額執行。結果：cgroup 設定時間降了 98%，P99 從 14.9 降到 6.1 毫秒；有 aggressor 搶 CPU 時效果更明顯，從 19.4 降到 8.2；配額也仍然正確。而且完全不用改主機設定。</aside>
+</section>

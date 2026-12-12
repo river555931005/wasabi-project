@@ -1,0 +1,18 @@
+<section id="request-path" lang="zh-Hant-TW">
+<p class="eyebrow">論文介紹</p>
+<h2 class="title">一個請求在 Wasabi 裡怎麼走</h2>
+<div class="row" style="gap:16px; align-items:stretch;">
+<div class="card rise" style="--i:0; flex:1; padding:28px;"><p class="num" style="font-size:40px;">1</p><h3>Activator</h3><p class="body">經 ingress 進來；從 0 擴起時先暫存請求、觸發擴縮</p></div>
+<x-shape kind="arrow-right" style="width:40px; height:20px; align-self:center; background:#7BA23F;"></x-shape>
+<div class="card rise" style="--i:1; flex:1; padding:28px;"><p class="num" style="font-size:40px;">2</p><h3>queue-proxy</h3><p class="body">讀 Memory-Request，號誌放行、排隊或回 503</p></div>
+<x-shape kind="arrow-right" style="width:40px; height:20px; align-self:center; background:#7BA23F;"></x-shape>
+<div class="card rise" style="--i:2; flex:1; padding:28px;"><p class="num" style="font-size:40px;">3</p><h3>綁定 thread</h3><p class="body">goroutine 呼叫 LockOSThread，cgroup 需要固定的 TID</p></div>
+<x-shape kind="arrow-right" style="width:40px; height:20px; align-self:center; background:#7BA23F;"></x-shape>
+<div class="card problem rise" style="--i:3; flex:1; padding:28px;"><p class="num" style="font-size:40px; color:#B85C1A;">4</p><h3>建 threaded cgroup</h3><p class="body">建目錄、設為 threaded、寫 cpu.max、把 TID 寫進去</p></div>
+<x-shape kind="arrow-right" style="width:40px; height:20px; align-self:center; background:#7BA23F;"></x-shape>
+<div class="card problem rise" style="--i:4; flex:1; padding:28px;"><p class="num" style="font-size:40px; color:#B85C1A;">5</p><h3>執行 Wasm</h3><p class="body">新建 Engine、載入模組、instantiate、執行；回傳 stdout，刪除 cgroup</p></div>
+</div>
+<p class="callout warn rise" style="--i:5; margin-top:48px;">安全來自「每個請求都新建」，但這也是每個請求都要付的固定成本：第 4、5 步就是我們之後優化的重點</p>
+<div class="pg"></div>
+<aside>這張是一個請求實際走過的路徑。請求先經過 ingress 和 activator，到 Pod 裡的 queue-proxy，queue-proxy 依照宣告的記憶體決定放行或排隊。進到 multiplexer 之後，每個請求開一個 goroutine 並綁定在 OS thread 上，因為 threaded cgroup 是以 thread ID 為單位。接著建立 threaded cgroup、設定 CPU 配額、把 thread 搬進去，然後新建 wasmtime 的 engine、載入模組、執行，最後刪掉 cgroup。第 4、5 步每個請求都要做一次，這就是固定成本的來源。</aside>
+</section>
